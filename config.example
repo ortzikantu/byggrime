@@ -1,0 +1,10 @@
+# byggrime Rime schema
+# byggrime_zirjma = 自然码双拼（默认）
+# byggrime_pinyin = 全拼
+# script = simplified（简体，默认）或 traditional（繁体）
+# punctuation = fullwidth（中文标点，默认）或 halfwidth（英文标点）
+# Shift 中英文状态: $XDG_RUNTIME_DIR/byggrime-mode（en/zh）
+# 修改后重启 byggrime 生效
+schema = byggrime_zirjma
+script = simplified
+punctuation = fullwidth

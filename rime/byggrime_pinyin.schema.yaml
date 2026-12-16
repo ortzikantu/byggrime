@@ -1,0 +1,21 @@
+# byggrime full-pinyin schema
+#
+# Built on Rime's luna_pinyin schema and dictionary, with simplified Chinese
+# enabled by default.  No Lua or third-party plugin is required.
+
+__include: luna_pinyin.schema:/
+
+__patch:
+  - switches/@2/reset: 1
+
+schema:
+  schema_id: byggrime_pinyin
+  name: Byggrime 全拼
+  version: "0.1"
+  author:
+    - byggrime
+  description: |
+    自建全拼方案，复用朙月拼音词库，默认简体。
+
+translator:
+  prism: byggrime_pinyin
