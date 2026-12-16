@@ -578,6 +578,8 @@ static void push_rime_state(struct ime_state *s, const char *commit) {
 }
 
 static void popup_sync(struct ime_state *s);
+static void cancel_rime(struct ime_state *s);
+static void create_popup(struct ime_state *s);
 
 static void popup_buffer_release(void *data, struct wl_buffer *buffer) {
     struct ime_state *s = data;
@@ -908,15 +910,69 @@ static void popup_hide(struct ime_state *s) {
     s->popup_visible = false;
 }
 
-static void popup_sync(struct ime_state *s) {
-    if (!s->popup) {
+static void destroy_popup(struct ime_state *s) {
+    if (s->popup_surface) {
+        popup_hide(s);
+    }
+    if (s->popup) {
+        zwp_input_popup_surface_v2_destroy(s->popup);
+        s->popup = NULL;
+    }
+    if (s->popup_surface) {
+        wl_surface_destroy(s->popup_surface);
+        s->popup_surface = NULL;
+    }
+    if (s->popup_buffer) {
+        wl_buffer_destroy(s->popup_buffer);
+        s->popup_buffer = NULL;
+    }
+    s->popup_busy = false;
+    s->popup_visible = false;
+    s->popup_dirty = false;
+    if (s->display) {
+        wl_display_flush(s->display);
+    }
+}
+
+/*
+ * Sway 1.12/SwayFX 0.6 can abort with an unmap-listener assertion when a
+ * layer surface (for example fuzzel) is destroyed after an IME popup was
+ * focused on it.  The popup object is normally created once at startup and
+ * survives focus changes, so Sway keeps its long-lived popup focus listener
+ * on that layer surface.  Destroy the popup object before forwarding a Mod4
+ * shortcut, and cancel the composition so the input method is idle when the
+ * next layer surface appears.  It is recreated lazily when candidates need
+ * to be shown again.
+ */
+static void clear_composition_for_super(struct ime_state *s) {
+    if (!is_composing(s) && !s->popup_visible && !s->popup) {
         return;
     }
-    if (s->english || !s->active || !s->context_valid ||
-        s->context.menu.num_candidates <= 0) {
-        popup_hide(s);
+    cancel_rime(s);
+    push_rime_state(s, "");
+    destroy_popup(s);
+    if (s->display) {
+        wl_display_flush(s->display);
+    }
+}
+
+static void popup_sync(struct ime_state *s) {
+    bool need_popup = !s->english && s->active && s->context_valid &&
+                      s->context.menu.num_candidates > 0;
+
+    if (!need_popup) {
+        destroy_popup(s);
         s->popup_dirty = false;
         return;
+    }
+    if (!s->popup) {
+        if (!s->font_ready) {
+            return;
+        }
+        create_popup(s);
+        if (!s->popup) {
+            return;
+        }
     }
     if (s->popup_busy) {
         s->popup_dirty = true;
@@ -1232,6 +1288,9 @@ static void handle_key(struct ime_state *s, uint32_t time, uint32_t key,
     }
 
     mask = rime_modifiers(s);
+    if (mask & RG_SUPER) {
+        clear_composition_for_super(s);
+    }
     if (is_shift_key(sym)) {
         unsigned bit = sym == XKB_KEY_Shift_L ? 1u : 2u;
         if (!s->shift_down) {
@@ -1282,6 +1341,9 @@ static void grab_keyboard(struct ime_state *s) {
 static void create_popup(struct ime_state *s) {
     struct wl_region *empty;
 
+    if (s->popup || s->popup_surface) {
+        return;
+    }
     if (!s->compositor || !s->shm || !s->input_method) {
         return;
     }
@@ -1347,8 +1409,7 @@ void byggrime_im_activate(void *data) {
     s->preedit[0] = '\0';
     ensure_rime_session(s);
     cancel_rime(s);
-    popup_hide(s);
-    s->popup_dirty = false;
+    destroy_popup(s);
     grab_keyboard(s);
 }
 
@@ -1356,8 +1417,7 @@ void byggrime_im_deactivate(void *data) {
     struct ime_state *s = data;
 
     s->active = 0;
-    popup_hide(s);
-    s->popup_dirty = false;
+    destroy_popup(s);
     cancel_rime(s);
     s->preedit[0] = '\0';
     release_grab(s);
@@ -1416,6 +1476,10 @@ void byggrime_grab_modifiers(void *data, uint32_t depressed, uint32_t latched,
     if (s->xkb_state) {
         xkb_state_update_mask(s->xkb_state, depressed, latched, locked, 0, 0,
                               group);
+    }
+    if (s->xkb_state && s->keyboard_grab &&
+        (rime_modifiers(s) & RG_SUPER)) {
+        clear_composition_for_super(s);
     }
     if (s->keyboard_grab) {
         sync_virtual_modifiers(s);
@@ -1489,7 +1553,6 @@ int main(int argc, char **argv) {
         fail("cannot create input method");
     }
     byggrime_bind_input_method(&state, state.input_method);
-    create_popup(&state);
     if (!state.compositor || !state.shm) {
         fprintf(stderr,
                 "byggrime: candidate popup disabled (missing wl_compositor or "
