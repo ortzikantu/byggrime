@@ -7,7 +7,7 @@ byggrime 是为 Void Linux 下的纯 Wayland 与 Sway/SwayFX 环境开发的中�
 - `byggrime_zirjma`：自然码双拼（默认）
 - `byggrime_pinyin`：全拼
 
-默认输出简体中文和全角标点。实现不依赖 X11、fcitx、ibus、rime-ice 或 Lua。
+启动时默认处于英文模式；中文模式下默认输出简体中文和全角标点。实现不依赖 X11、fcitx、ibus、rime-ice 或 Lua。
 
 > 本项目只面向 Void Linux + 纯 Wayland + Sway/SwayFX。当前开发和测试环境为 Void Linux、SwayFX 0.6（Sway 1.12）、wlroots 0.20。不保证其他发行版、Wayland 合成器或桌面环境能够正常运行。
 
@@ -106,6 +106,7 @@ byggrime --version
 
 输入行为：
 
+- 启动时默认为英文模式
 - 单独轻按 Shift 在中文和英文模式之间切换
 - 中文拼写过程中按 Shift 会取消预编辑并切到英文
 - Shift 加其他键不会触发模式切换
@@ -153,7 +154,7 @@ $XDG_RUNTIME_DIR/byggrime-mode
 
 内容为 `zh` 或 `en`：
 
-- 启动时写入 `zh`
+- 启动时写入 `en`
 - 单独按 Shift 切换模式后更新为 `zh` 或 `en`
 - 正常退出，以及收到 `SIGTERM`、`SIGINT`、`SIGHUP`、`SIGQUIT` 时删除
 - `SIGKILL` 无法清理文件，但 swaybar 示例会同时用 `pgrep -x byggrime` 判断进程，不在运行时不会显示

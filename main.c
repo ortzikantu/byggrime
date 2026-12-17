@@ -1498,7 +1498,9 @@ static void print_usage(FILE *stream) {
 }
 
 int main(int argc, char **argv) {
-    struct ime_state state = {0};
+    struct ime_state state = {
+        .english = true,
+    };
     int exit_code = EXIT_SUCCESS;
 
     if (argc == 2) {
